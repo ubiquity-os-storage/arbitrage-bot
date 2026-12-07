@@ -9,10 +9,15 @@ on:
 env:
   NODE_ENV: "test"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   changes:
     if: github.event_name != 'push' || !github.event.deleted
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     permissions:
       contents: read
     outputs:
@@ -28,20 +33,29 @@ jobs:
   testing:
     needs: changes
     if: needs.changes.outputs.jest == 'true'
-    permissions: write-all
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
         with:
-          node-version: "20.10.0"
+          persist-credentials: false
 
-      - uses: actions/checkout@master
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          fetch-depth: 0
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --non-interactive
+        env:
+          CYPRESS_INSTALL_BINARY: '0'
 
       - name: Jest With Coverage
-        run: yarn install --immutable --immutable-cache --check-cache && yarn test
+        run: yarn test
 
       - name: Add Jest Report to Summary
-        if: always()
-        run: echo "$(cat test-dashboard.md)" >> $GITHUB_STEP_SUMMARY
+        if: always() && hashFiles('test-dashboard.md') != ''
+        run: cat test-dashboard.md >> "$GITHUB_STEP_SUMMARY"

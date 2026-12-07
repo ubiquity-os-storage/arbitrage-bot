@@ -28,13 +28,16 @@ else
   base=
 fi
 
-if [[ -z $base ]] || ! git diff --no-renames --name-only -z "$base" "$head" -- > "$changed_files"; then
+if [[ -z $base || $base =~ ^0+$ ]] || ! git diff --no-renames --name-only -z "$base" "$head" -- > "$changed_files"; then
   # Manual runs, tags, new branches, and unavailable history get full checks.
   run_all
 else
   while IFS= read -r -d '' path; do
     case "$path" in
-      README.md|docs/*.md|.github/pull_request_template.md|ci-optimization-report.md|.cspell.json)
+      README.md|.github/pull_request_template.md|ci-optimization-report.md)
+        # The existing cspell command's shell glob omits root files and hidden directories.
+        ;;
+      docs/*.md|.cspell.json)
         spellcheck=true
         ;;
       tests/*|jest.config.json)
