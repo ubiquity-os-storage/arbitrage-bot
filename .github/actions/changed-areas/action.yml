@@ -1,0 +1,28 @@
+name: Changed areas
+description: Find which checks the triggering commits can affect.
+outputs:
+  build:
+    description: The static build can be affected.
+    value: ${{ steps.diff.outputs.build }}
+  cypress:
+    description: The browser tests can be affected.
+    value: ${{ steps.diff.outputs.cypress }}
+  jest:
+    description: The unit tests can be affected.
+    value: ${{ steps.diff.outputs.jest }}
+  knip:
+    description: The unused code and dependency checks can be affected.
+    value: ${{ steps.diff.outputs.knip }}
+  spellcheck:
+    description: The spelling check can be affected.
+    value: ${{ steps.diff.outputs.spellcheck }}
+runs:
+  using: composite
+  steps:
+    - id: diff
+      shell: bash
+      env:
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+      run: bash .github/actions/changed-areas/diff.sh

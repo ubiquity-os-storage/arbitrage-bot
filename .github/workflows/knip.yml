@@ -3,33 +3,63 @@ name: Knip
 on:
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  run-knip:
+  changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    outputs:
+      knip: ${{ steps.areas.outputs.knip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/changed-areas
+        id: areas
+
+  run-knip:
+    needs: changes
+    if: needs.changes.outputs.knip == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      # needed to use yarn v4
-      - name: Enable corepack
-        run: corepack enable
-
-      - name: Setup Node
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20.10.0
+          node-version-file: .nvmrc
+          cache: yarn
 
       - name: Install toolchain
-        run: yarn install
+        run: yarn install --frozen-lockfile --non-interactive
+        env:
+          CYPRESS_INSTALL_BINARY: '0'
 
       - name: Store PR number
-        run: echo ${{ github.event.number }} > pr-number.txt
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+        run: printf '%s\n' "$PR_NUMBER" > pr-number.txt
 
       - name: Run Knip
-        run: yarn knip || yarn knip --reporter json > knip-results.json
+        id: knip
+        run: yarn --silent knip --reporter json > knip-results.json
 
-      - name: Upload knip result
-        if: failure()
+      - name: Show Knip results
+        if: failure() && steps.knip.outcome == 'failure'
+        run: cat knip-results.json
+
+      - name: Upload Knip results
+        if: failure() && steps.knip.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
           name: knip-results

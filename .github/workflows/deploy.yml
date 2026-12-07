@@ -6,13 +6,35 @@ on:
     types:
       - completed
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
 jobs:
   deploy-to-cloudflare:
     name: Automatic Cloudflare Deploy
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
     steps:
+      - name: Check whether Build produced a deployable result
+        id: build-result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          conclusion=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID/jobs" \
+            --jq '.jobs[] | select(.name == "build") | .conclusion')
+          case "$conclusion" in
+            success|skipped) printf 'conclusion=%s\n' "$conclusion" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unable to determine the Build job result." >&2; exit 1 ;;
+          esac
       - name: Deploy to Cloudflare
-        if: ${{ github.event.workflow_run.conclusion == 'success' }}
+        if: steps.build-result.outputs.conclusion == 'success'
         uses: ubiquity/cloudflare-deploy-action@main
         with:
           repository: ${{ github.repository }}
