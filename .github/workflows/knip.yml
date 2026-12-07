@@ -4,7 +4,24 @@ on:
   pull_request:
 
 jobs:
+  changes:
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      knip: ${{ steps.areas.outputs.knip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')) && '0' || '1' }}
+          persist-credentials: false
+      - uses: ./.github/actions/changed-areas
+        id: areas
+
   run-knip:
+    needs: changes
+    if: needs.changes.outputs.knip == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

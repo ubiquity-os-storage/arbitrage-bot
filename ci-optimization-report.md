@@ -3,7 +3,7 @@
 ## Checklist
 
 - [x] Read repository documentation and all workflows and inventory current behavior.
-- [ ] Implement PR change detection, event routing, and job gating.
+- [x] Implement PR change detection, event routing, and job gating.
 - [ ] Apply dependency caches, checkout settings, concurrency, and job timeouts.
 - [ ] Validate workflows and local commands, and document the savings and owner actions.
 

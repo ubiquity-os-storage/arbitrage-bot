@@ -1,13 +1,33 @@
 name: Run Jest testing suite
+
 on:
-  workflow_dispatch:
+  push:
+    branches: [development]
   pull_request:
+  workflow_dispatch:
 
 env:
   NODE_ENV: "test"
 
 jobs:
+  changes:
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      jest: ${{ steps.areas.outputs.jest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')) && '0' || '1' }}
+          persist-credentials: false
+      - uses: ./.github/actions/changed-areas
+        id: areas
+
   testing:
+    needs: changes
+    if: needs.changes.outputs.jest == 'true'
     permissions: write-all
     runs-on: ubuntu-latest
     steps:

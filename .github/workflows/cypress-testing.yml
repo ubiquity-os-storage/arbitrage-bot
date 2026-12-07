@@ -1,13 +1,31 @@
 name: Run Cypress testing suite
+
 on:
+  push:
+    branches: [development]
+    tags: ['**']
+  pull_request:
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Build"]
-    types:
-      - completed
 
 jobs:
+  changes:
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      cypress: ${{ steps.areas.outputs.cypress }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')) && '0' || '1' }}
+          persist-credentials: false
+      - uses: ./.github/actions/changed-areas
+        id: areas
+
   cypress-run:
+    needs: changes
+    if: needs.changes.outputs.cypress == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-node@v4

@@ -2,9 +2,29 @@ name: Spell Check
 
 on:
   push:
+    branches: [development]
+    tags: ['**']
+  pull_request:
 
 jobs:
+  changes:
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      spellcheck: ${{ steps.areas.outputs.spellcheck }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')) && '0' || '1' }}
+          persist-credentials: false
+      - uses: ./.github/actions/changed-areas
+        id: areas
+
   spellcheck:
+    needs: changes
+    if: needs.changes.outputs.spellcheck == 'true'
     name: Check for spelling errors
     runs-on: ubuntu-latest
 
