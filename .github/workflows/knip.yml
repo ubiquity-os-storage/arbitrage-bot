@@ -51,10 +51,15 @@ jobs:
         run: printf '%s\n' "$PR_NUMBER" > pr-number.txt
 
       - name: Run Knip
-        run: yarn knip || yarn knip --reporter json > knip-results.json
+        id: knip
+        run: yarn --silent knip --reporter json > knip-results.json
 
-      - name: Upload knip result
-        if: failure()
+      - name: Show Knip results
+        if: failure() && steps.knip.outcome == 'failure'
+        run: cat knip-results.json
+
+      - name: Upload Knip results
+        if: failure() && steps.knip.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
           name: knip-results
